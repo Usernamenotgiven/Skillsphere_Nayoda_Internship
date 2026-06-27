@@ -1,0 +1,247 @@
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate, Navigate } from 'react-router-dom';
+import { useSelector, useDispatch } from 'react-redux';
+import { logoutUser } from './store/authSlice.js';
+import ProtectedRoute from './components/ProtectedRoute.jsx';
+import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
+import VerifyEmail from './pages/VerifyEmail.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
+import ResetPassword from './pages/ResetPassword.jsx';
+import ProfileSettings from './pages/ProfileSettings.jsx';
+
+import { 
+  Briefcase, 
+  Users, 
+  User, 
+  Settings, 
+  Bell, 
+  DollarSign, 
+  MessageSquare, 
+  CheckCircle,
+  LogOut
+} from 'lucide-react';
+
+function DashboardLayout({ children }) {
+  const { user } = useSelector((state) => state.auth);
+  const dispatch = useDispatch();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout');
+      dispatch(logoutUser());
+      navigate('/login');
+    } catch (err) {
+      console.error('Logout failed:', err);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+      {/* Top Header */}
+      <header className="border-b border-slate-900 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link to="/" className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-blue-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
+              <span className="font-bold text-xl tracking-wider text-white">S</span>
+            </div>
+            <div>
+              <h1 className="font-bold text-xl tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-blue-400">
+                SKILLSPHERE
+              </h1>
+              <p className="text-[10px] text-slate-400 tracking-widest uppercase font-semibold">
+                Hyperlocal Freelance Ecosystem
+              </p>
+            </div>
+          </Link>
+        </div>
+
+        <div className="flex items-center gap-6">
+          <div className="flex items-center gap-4">
+            <button className="relative p-2 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 transition-colors">
+              <Bell className="h-4 w-4 text-slate-300" />
+              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500" />
+            </button>
+
+            <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
+              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-500 p-0.5">
+                <div className="h-full w-full rounded-full bg-slate-900 flex items-center justify-center">
+                  <User className="h-4 w-4 text-violet-400" />
+                </div>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-200">{user?.name || 'User Profile'}</p>
+                <p className="text-[10px] text-slate-500 capitalize">{user?.role || 'Guest'}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Workspace */}
+      <div className="flex-1 flex flex-col md:flex-row">
+        {/* Sidebar */}
+        <aside className="w-full md:w-64 border-r border-slate-900 bg-slate-950/40 p-6 flex flex-col gap-8">
+          <div className="flex flex-col gap-2">
+            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold px-3">
+              Navigation
+            </p>
+            <nav className="flex flex-col gap-1">
+              <Link 
+                to="/" 
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+              >
+                <Briefcase className="h-4 w-4" />
+                <span>Dashboard</span>
+              </Link>
+              <Link 
+                to="/profile/settings" 
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+              >
+                <Settings className="h-4 w-4" />
+                <span>Profile Settings</span>
+              </Link>
+            </nav>
+          </div>
+
+          <div className="flex flex-col gap-2 mt-auto">
+            <button
+              onClick={handleLogout}
+              className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-950/10 font-medium text-sm transition-all text-left w-full"
+            >
+              <LogOut className="h-4 w-4" />
+              <span>Log Out</span>
+            </button>
+          </div>
+        </aside>
+
+        {/* Dashboard Feed */}
+        <main className="flex-grow flex flex-col">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function MainFeed() {
+  const { user } = useSelector((state) => state.auth);
+
+  const stats = {
+    freelancer: [
+      { label: 'Active Proposals', value: '12', icon: Briefcase, color: 'from-blue-500 to-indigo-500' },
+      { label: 'Monthly Earnings', value: '$4,850', icon: DollarSign, color: 'from-emerald-500 to-teal-500' },
+      { label: 'Job Success Rate', value: '98%', icon: CheckCircle, color: 'from-violet-500 to-purple-500' },
+    ],
+    client: [
+      { label: 'Active Projects', value: '3', icon: Briefcase, color: 'from-violet-500 to-indigo-500' },
+      { label: 'Total Budget Managed', value: '$12,400', icon: DollarSign, color: 'from-emerald-500 to-teal-500' },
+      { label: 'Freelancers Hired', value: '8', icon: Users, color: 'from-amber-500 to-orange-500' },
+    ],
+  };
+
+  const currentStats = stats[user?.role] || stats.freelancer;
+
+  return (
+    <div className="p-6 md:p-8 flex flex-col gap-8 max-w-7xl mx-auto w-full">
+      {/* Alert */}
+      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-violet-900/40 to-blue-900/20 border border-violet-800/30 p-6 flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="absolute top-0 right-0 h-32 w-32 bg-violet-600/10 rounded-full blur-3xl" />
+        
+        <div className="flex flex-col gap-2 z-10">
+          <h2 className="text-xl md:text-2xl font-bold text-white">
+            Welcome back, {user?.name}!
+          </h2>
+          <p className="text-slate-300 text-sm max-w-xl">
+            You are successfully authenticated under a verified <span className="text-violet-400 font-bold capitalize">{user?.role}</span> account. 
+            All endpoints are functional and protected using role-based middlewares.
+          </p>
+        </div>
+
+        <div className="flex gap-3 z-10 shrink-0">
+          <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 text-emerald-400 text-xs font-semibold border border-emerald-500/20">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+            Live Session
+          </span>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {currentStats.map((item, idx) => {
+          const Icon = item.icon;
+          return (
+            <div key={idx} className="relative overflow-hidden rounded-xl bg-slate-900/60 border border-slate-800/80 p-6 flex items-center justify-between hover:border-slate-700/60 transition-all duration-300 group">
+              <div className="flex flex-col gap-1">
+                <p className="text-xs text-slate-400 font-medium tracking-wide uppercase">{item.label}</p>
+                <p className="text-3xl font-extrabold tracking-tight text-white mt-1">{item.value}</p>
+              </div>
+              <div className={`h-12 w-12 rounded-xl bg-gradient-to-tr ${item.color} flex items-center justify-center text-white shadow-lg`}>
+                <Icon className="h-5 w-5" />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Quick Actions */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        <div className="rounded-2xl bg-slate-900/30 border border-slate-800/60 p-6 flex flex-col gap-4">
+          <h3 className="font-bold text-lg text-white">Hyperlocal Freelance Platform Online</h3>
+          <p className="text-slate-400 text-sm">
+            Everything is set up with multi-role routing and JWT encryption. You can edit your details anytime inside the settings panel.
+          </p>
+          <div className="pt-2">
+            <Link 
+              to="/profile/settings"
+              className="inline-flex items-center justify-center px-4 py-2 text-xs font-bold text-white bg-violet-600 hover:bg-violet-700 rounded-lg transition-colors"
+            >
+              Configure Profile settings
+            </Link>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  return (
+    <Router>
+      <Routes>
+        {/* Public Routes */}
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password/:token" element={<ResetPassword />} />
+
+        {/* Protected Routes */}
+        <Route 
+          path="/" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <MainFeed />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/profile/settings" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <ProfileSettings />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+
+        {/* Catch-all */}
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </Router>
+  );
+}
