@@ -9,6 +9,9 @@ import VerifyEmail from './pages/VerifyEmail.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 import ProfileSettings from './pages/ProfileSettings.jsx';
+import GigMarketplace from './pages/GigMarketplace.jsx';
+import CreateGig from './pages/CreateGig.jsx';
+import GigDetails from './pages/GigDetails.jsx';
 
 import { 
   Briefcase, 
@@ -19,7 +22,8 @@ import {
   DollarSign, 
   MessageSquare, 
   CheckCircle,
-  LogOut
+  LogOut,
+  LayoutDashboard
 } from 'lucide-react';
 
 function DashboardLayout({ children }) {
@@ -92,8 +96,15 @@ function DashboardLayout({ children }) {
                 to="/" 
                 className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
               >
-                <Briefcase className="h-4 w-4" />
+                <LayoutDashboard className="h-4 w-4" />
                 <span>Dashboard</span>
+              </Link>
+              <Link 
+                to="/gigs" 
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+              >
+                <Briefcase className="h-4 w-4" />
+                <span>Gig Marketplace</span>
               </Link>
               <Link 
                 to="/profile/settings" 
@@ -234,6 +245,36 @@ export default function App() {
             <ProtectedRoute>
               <DashboardLayout>
                 <ProfileSettings />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/gigs" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <GigMarketplace />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/gigs/create" 
+          element={
+            <ProtectedRoute allowedRoles={['client']}>
+              <DashboardLayout>
+                <CreateGig />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/gigs/:id" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout>
+                <GigDetails />
               </DashboardLayout>
             </ProtectedRoute>
           } 

@@ -5,6 +5,8 @@ import cookieParser from 'cookie-parser';
 import connectDB from './config/db.js';
 import authRoutes from './routes/auth.js';
 import profileRoutes from './routes/profile.js';
+import gigRoutes from './routes/gigs.js';
+import proposalRoutes from './routes/proposals.js';
 
 // Load environment variables
 dotenv.config();
@@ -37,6 +39,8 @@ app.get('/', (req, res) => {
 // Mount Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/gigs', gigRoutes);
+app.use('/api/proposals', proposalRoutes);
 
 // Global Error Handler Middleware
 app.use((err, req, res, next) => {
