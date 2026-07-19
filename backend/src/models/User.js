@@ -50,6 +50,10 @@ const userSchema = new mongoose.Schema(
       default: false,
     },
     twoFactorSecret: String,
+    isSuspended: {
+      type: Boolean,
+      default: false,
+    },
   },
   {
     timestamps: true,

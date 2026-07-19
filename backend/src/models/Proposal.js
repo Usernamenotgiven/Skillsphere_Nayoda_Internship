@@ -33,6 +33,7 @@ const proposalSchema = new mongoose.Schema(
       type: String,
       trim: true,
     },
+    fileUrl: String,
   },
   {
     timestamps: true,

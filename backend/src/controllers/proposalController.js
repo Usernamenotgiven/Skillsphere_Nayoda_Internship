@@ -1,12 +1,14 @@
 import Proposal from '../models/Proposal.js';
 import Gig from '../models/Gig.js';
+import Message from '../models/Message.js';
+import Notification from '../models/Notification.js';
 
 // @desc    Apply to a Gig (Submit Proposal)
 // @route   POST /api/proposals
 // @access  Private (Freelancer only)
 export const createProposal = async (req, res, next) => {
   try {
-    const { gigId, coverLetter, bidAmount, durationWeeks } = req.body;
+    const { gigId, coverLetter, bidAmount, durationWeeks, fileUrl } = req.body;
 
     if (!gigId || !coverLetter || !bidAmount || !durationWeeks) {
       return res.status(400).json({ success: false, message: 'Please provide all details' });
@@ -33,6 +35,7 @@ export const createProposal = async (req, res, next) => {
       coverLetter,
       bidAmount,
       durationWeeks,
+      fileUrl,
     });
 
     res.status(201).json({ success: true, proposal });
@@ -126,6 +129,23 @@ export const updateProposalStatus = async (req, res, next) => {
         { gig: proposal.gig._id, _id: { $ne: proposal._id } },
         { $set: { status: 'rejected', clientMessage: 'Another proposal was accepted for this gig.' } }
       );
+
+      // Create a direct message connecting client and freelancer
+      await Message.create({
+        sender: req.user.id,
+        receiver: proposal.freelancer,
+        message: 'You have been selected for this Gig',
+        gig: proposal.gig._id,
+      });
+
+      // Create a notification for the freelancer
+      await Notification.create({
+        user: proposal.freelancer,
+        title: 'Proposal Accepted!',
+        body: `Your proposal for the gig "${proposal.gig.title}" has been accepted!`,
+        type: 'proposal_accepted',
+        link: '/messages',
+      });
     }
 
     res.status(200).json({ success: true, proposal });

@@ -172,6 +172,11 @@ export const login = async (req, res, next) => {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
+    // Check if account is suspended
+    if (user.isSuspended) {
+      return res.status(403).json({ success: false, message: 'Your account has been suspended by the administrator.' });
+    }
+
     // Check email verification status
     if (!user.isVerified) {
       return res.status(403).json({

@@ -15,8 +15,11 @@ import {
   MessageCircle,
   Loader2,
   CheckCircle,
-  Tag
+  Tag,
+  Paperclip
 } from 'lucide-react';
+import ReviewsSection from '../components/ReviewsSection.jsx';
+import MilestonePayments from '../components/MilestonePayments.jsx';
 
 export default function GigDetails() {
   const { id } = useParams();
@@ -29,6 +32,34 @@ export default function GigDetails() {
   const [durationWeeks, setDurationWeeks] = useState('');
   const [proposalSuccess, setProposalSuccess] = useState('');
   const [localError, setLocalError] = useState('');
+
+  // Proposal file upload states
+  const [proposalFile, setProposalFile] = useState(null);
+  const [proposalFileUrl, setProposalFileUrl] = useState('');
+  const [uploadingFile, setUploadingFile] = useState(false);
+
+  const handleProposalFileUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setProposalFile(file);
+    setUploadingFile(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    try {
+      const response = await fetch('/api/profile/upload', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: formData,
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'File upload failed');
+      setProposalFileUrl(result.url);
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setUploadingFile(false);
+    }
+  };
 
   // Client proposal status negotiation state
   const [negotiatingId, setNegotiatingId] = useState(null);
@@ -122,6 +153,8 @@ export default function GigDetails() {
       setCoverLetter('');
       setBidAmount('');
       setDurationWeeks('');
+      setProposalFile(null);
+      setProposalFileUrl('');
     },
     onError: (err) => {
       setLocalError(err.message);
@@ -169,6 +202,7 @@ export default function GigDetails() {
       coverLetter,
       bidAmount: Number(bidAmount),
       durationWeeks: Number(durationWeeks),
+      fileUrl: proposalFileUrl,
     });
   };
 
@@ -280,6 +314,19 @@ export default function GigDetails() {
               </div>
             )}
           </div>
+
+          {((isClient && proposals?.some(p => p.status === 'accepted')) || !isClient) && (
+            <div className="bg-slate-900/40 border border-slate-850 rounded-2xl p-6">
+              <ReviewsSection 
+                revieweeId={
+                  isClient 
+                    ? (proposals?.find(p => p.status === 'accepted')?.freelancer?._id) 
+                    : (gig.client?._id || gig.client)
+                } 
+                gigId={isClient ? gig._id : undefined}
+              />
+            </div>
+          )}
         </div>
 
         {/* Right Side: Proposal Handling */}
@@ -297,8 +344,17 @@ export default function GigDetails() {
             </div>
           </div>
 
+          {proposals?.some(p => p.status === 'accepted') && (
+            <MilestonePayments 
+              gig={gig} 
+              proposals={proposals} 
+              token={token} 
+              user={user} 
+            />
+          )}
+
           {/* User Role Card - Action panel */}
-          {isClient ? (
+          {user?.role === 'client' ? (
             /* CLIENT ROLE - OWNER LIST PROPOSALS */
             isOwner ? (
               <div className="bg-slate-900/40 border border-slate-850 rounded-2xl p-6 space-y-4">
@@ -324,6 +380,20 @@ export default function GigDetails() {
                         <p className="text-xs text-slate-400 line-clamp-3 bg-slate-900/50 p-2.5 rounded border border-slate-850">
                           {p.coverLetter}
                         </p>
+
+                        {p.fileUrl && (
+                          <div className="pt-0.5">
+                            <a 
+                              href={p.fileUrl} 
+                              target="_blank" 
+                              rel="noreferrer" 
+                              className="text-[10px] text-blue-400 hover:underline inline-flex items-center gap-1 bg-blue-500/5 px-2 py-1 rounded border border-blue-500/10"
+                            >
+                              <Paperclip className="h-3 w-3" />
+                              <span>View Attached Document</span>
+                            </a>
+                          </div>
+                        )}
 
                         {p.clientMessage && (
                           <div className="text-[10px] text-violet-400 bg-violet-500/5 p-2 rounded border border-violet-500/10">
@@ -395,7 +465,7 @@ export default function GigDetails() {
                 You do not own this gig listing. Client profile features are restricted.
               </div>
             )
-          ) : (
+          ) : user?.role === 'freelancer' ? (
             /* FREELANCER ROLE - APPLY / SHOW APPLIED STATUS */
             <div className="bg-slate-900/40 border border-slate-850 rounded-2xl p-6 space-y-4">
               {isMyProposalLoading ? (
@@ -432,6 +502,20 @@ export default function GigDetails() {
                     <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold">Cover Letter</p>
                     <p className="text-xs text-slate-400 bg-slate-950 p-3 rounded-lg border border-slate-850 leading-relaxed whitespace-pre-wrap">{myProposal.coverLetter}</p>
                   </div>
+
+                  {myProposal.fileUrl && (
+                    <div className="pt-1">
+                      <a 
+                        href={myProposal.fileUrl} 
+                        target="_blank" 
+                        rel="noreferrer" 
+                        className="text-xs text-blue-400 hover:underline inline-flex items-center gap-1.5 bg-blue-500/5 px-2.5 py-1.5 rounded-lg border border-blue-500/10"
+                      >
+                        <Paperclip className="h-3.5 w-3.5" />
+                        <span>Attached Proposal File</span>
+                      </a>
+                    </div>
+                  )}
 
                   {myProposal.clientMessage && (
                     <div className="p-3 bg-violet-600/10 border border-violet-500/20 rounded-xl space-y-1">
@@ -498,6 +582,30 @@ export default function GigDetails() {
                     />
                   </div>
 
+                  <div className="space-y-1.5">
+                    <label className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Attachment Document (Optional)</label>
+                    <div className="flex items-center gap-2">
+                      <label className="flex items-center gap-1.5 px-3 py-2.5 bg-slate-950 border border-slate-800 hover:border-slate-700 rounded-lg cursor-pointer text-xs text-slate-400 hover:text-slate-200 transition-colors w-full justify-center">
+                        {uploadingFile ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin text-violet-400" />
+                        ) : (
+                          <Paperclip className="h-3.5 w-3.5" />
+                        )}
+                        <span>{proposalFile ? proposalFile.name : 'Upload Spec/Resume (PDF/Image)'}</span>
+                        <input type="file" onChange={handleProposalFileUpload} className="hidden" />
+                      </label>
+                      {proposalFileUrl && (
+                        <button 
+                          type="button" 
+                          onClick={() => { setProposalFile(null); setProposalFileUrl(''); }}
+                          className="p-2 bg-rose-500/10 border border-rose-500/20 text-rose-450 rounded-lg"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <button
                     type="submit"
                     disabled={submitProposalMutation.isPending || gig.status !== 'open'}
@@ -512,6 +620,10 @@ export default function GigDetails() {
                   </button>
                 </form>
               )}
+            </div>
+          ) : (
+            <div className="bg-slate-900/40 border border-slate-850 rounded-2xl p-6 text-center text-xs text-slate-500">
+              You are logged in as Administrator. Administrative accounts cannot submit bids.
             </div>
           )}
         </div>

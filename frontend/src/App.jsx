@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useNavigate, Navigate } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
+import io from 'socket.io-client';
 import { logoutUser } from './store/authSlice.js';
 import ProtectedRoute from './components/ProtectedRoute.jsx';
 import Login from './pages/Login.jsx';
@@ -12,6 +13,10 @@ import ProfileSettings from './pages/ProfileSettings.jsx';
 import GigMarketplace from './pages/GigMarketplace.jsx';
 import CreateGig from './pages/CreateGig.jsx';
 import GigDetails from './pages/GigDetails.jsx';
+import Chat from './pages/Chat.jsx';
+import ReviewsPage from './pages/ReviewsPage.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
+import NotificationDropdown from './components/NotificationDropdown.jsx';
 
 import { 
   Briefcase, 
@@ -23,10 +28,12 @@ import {
   MessageSquare, 
   CheckCircle,
   LogOut,
-  LayoutDashboard
+  LayoutDashboard,
+  Star,
+  ShieldCheck
 } from 'lucide-react';
 
-function DashboardLayout({ children }) {
+function DashboardLayout({ children, socket }) {
   const { user } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
@@ -42,7 +49,13 @@ function DashboardLayout({ children }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans">
+    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative overflow-x-hidden">
+      {/* Background Ambient Glow Elements */}
+      <div className="absolute top-[-100px] left-[10%] w-[300px] h-[300px] bg-violet-600/10 rounded-full blur-[120px] pointer-events-none z-0" />
+      <div className="absolute top-[20%] right-[10%] w-[350px] h-[350px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none z-0" />
+      <div className="absolute bottom-[10%] left-[20%] w-[400px] h-[400px] bg-purple-600/5 rounded-full blur-[160px] pointer-events-none z-0" />
+      <div className="absolute bottom-[-100px] right-[15%] w-[300px] h-[300px] bg-rose-600/5 rounded-full blur-[120px] pointer-events-none z-0" />
+
       {/* Top Header */}
       <header className="border-b border-slate-900 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -63,10 +76,7 @@ function DashboardLayout({ children }) {
 
         <div className="flex items-center gap-6">
           <div className="flex items-center gap-4">
-            <button className="relative p-2 rounded-lg bg-slate-800/50 hover:bg-slate-800 border border-slate-700/50 transition-colors">
-              <Bell className="h-4 w-4 text-slate-300" />
-              <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-rose-500" />
-            </button>
+            <NotificationDropdown socket={socket} />
 
             <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
               <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-500 p-0.5">
@@ -84,9 +94,9 @@ function DashboardLayout({ children }) {
       </header>
 
       {/* Workspace */}
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="flex-1 flex flex-col md:flex-row relative z-10">
         {/* Sidebar */}
-        <aside className="w-full md:w-64 border-r border-slate-900 bg-slate-950/40 p-6 flex flex-col gap-8">
+        <aside className="w-full md:w-64 md:sticky md:top-[73px] md:h-[calc(100vh-73px)] overflow-y-auto border-r border-slate-900 bg-slate-950/40 p-6 flex flex-col gap-8">
           <div className="flex flex-col gap-2">
             <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold px-3">
               Navigation
@@ -113,6 +123,29 @@ function DashboardLayout({ children }) {
                 <Settings className="h-4 w-4" />
                 <span>Profile Settings</span>
               </Link>
+              <Link 
+                to="/messages" 
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+              >
+                <MessageSquare className="h-4 w-4" />
+                <span>Messages</span>
+              </Link>
+              <Link 
+                to="/reviews" 
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+              >
+                <Star className="h-4 w-4" />
+                <span>Reputation Reviews</span>
+              </Link>
+              {user?.role === 'admin' && (
+                <Link 
+                  to="/admin" 
+                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                >
+                  <ShieldCheck className="h-4 w-4 text-violet-400" />
+                  <span>Admin Panel</span>
+                </Link>
+              )}
             </nav>
           </div>
 
@@ -218,6 +251,21 @@ function MainFeed() {
 }
 
 export default function App() {
+  const { token, user } = useSelector((state) => state.auth);
+  const socketRef = useRef(null);
+
+  useEffect(() => {
+    if (!token || !user) return;
+    socketRef.current = io('/', {
+      path: '/socket.io',
+      withCredentials: true,
+    });
+    socketRef.current.emit('join_chat', user._id);
+    return () => {
+      if (socketRef.current) socketRef.current.disconnect();
+    };
+  }, [token, user]);
+
   return (
     <Router>
       <Routes>
@@ -233,7 +281,7 @@ export default function App() {
           path="/" 
           element={
             <ProtectedRoute>
-              <DashboardLayout>
+              <DashboardLayout socket={socketRef.current}>
                 <MainFeed />
               </DashboardLayout>
             </ProtectedRoute>
@@ -243,7 +291,7 @@ export default function App() {
           path="/profile/settings" 
           element={
             <ProtectedRoute>
-              <DashboardLayout>
+              <DashboardLayout socket={socketRef.current}>
                 <ProfileSettings />
               </DashboardLayout>
             </ProtectedRoute>
@@ -253,7 +301,7 @@ export default function App() {
           path="/gigs" 
           element={
             <ProtectedRoute>
-              <DashboardLayout>
+              <DashboardLayout socket={socketRef.current}>
                 <GigMarketplace />
               </DashboardLayout>
             </ProtectedRoute>
@@ -263,7 +311,7 @@ export default function App() {
           path="/gigs/create" 
           element={
             <ProtectedRoute allowedRoles={['client']}>
-              <DashboardLayout>
+              <DashboardLayout socket={socketRef.current}>
                 <CreateGig />
               </DashboardLayout>
             </ProtectedRoute>
@@ -273,8 +321,38 @@ export default function App() {
           path="/gigs/:id" 
           element={
             <ProtectedRoute>
-              <DashboardLayout>
+              <DashboardLayout socket={socketRef.current}>
                 <GigDetails />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/messages" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout socket={socketRef.current}>
+                <Chat />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/reviews" 
+          element={
+            <ProtectedRoute>
+              <DashboardLayout socket={socketRef.current}>
+                <ReviewsPage />
+              </DashboardLayout>
+            </ProtectedRoute>
+          } 
+        />
+        <Route 
+          path="/admin" 
+          element={
+            <ProtectedRoute allowedRoles={['admin']}>
+              <DashboardLayout socket={socketRef.current}>
+                <AdminDashboard />
               </DashboardLayout>
             </ProtectedRoute>
           } 
