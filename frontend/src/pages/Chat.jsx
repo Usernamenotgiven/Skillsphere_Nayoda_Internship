@@ -51,9 +51,10 @@ export default function Chat() {
 
   // 2. Fetch Messages between current user and activeChat
   const fetchMessagesQuery = useQuery({
-    queryKey: ['messages', activeChat?._id],
+    queryKey: ['messages', activeChat?.user?._id, activeChat?.gig?._id],
     queryFn: async () => {
-      const response = await fetch(`/api/messages/${activeChat._id}`, {
+      const gigParam = activeChat?.gig ? `?gigId=${activeChat.gig._id}` : '';
+      const response = await fetch(`/api/messages/${activeChat.user._id}${gigParam}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       if (!response.ok) throw new Error('Failed to fetch message history');
@@ -83,11 +84,12 @@ export default function Chat() {
     // Listen for incoming messages
     socketRef.current.on('receive_message', (msg) => {
       // If message is from current active chat, append it
-      if (activeChat && msg.sender === activeChat._id) {
+      if (activeChat && msg.sender === activeChat.user._id && msg.gig === activeChat.gig?._id) {
         setMessages((prev) => [...prev, msg]);
         
         // Notify backend messages have been read
-        fetch(`/api/messages/${activeChat._id}`, {
+        const gigParam = activeChat.gig ? `?gigId=${activeChat.gig._id}` : '';
+        fetch(`/api/messages/${activeChat.user._id}${gigParam}`, {
           headers: { Authorization: `Bearer ${token}` }
         }).catch(err => console.error(err));
       }
@@ -100,8 +102,8 @@ export default function Chat() {
     });
 
     // Listen for typing indicator
-    socketRef.current.on('user_typing', ({ senderId, isTyping }) => {
-      if (activeChat && senderId === activeChat._id) {
+    socketRef.current.on('user_typing', ({ senderId, gigId, isTyping }) => {
+      if (activeChat && senderId === activeChat.user._id && gigId === activeChat.gig?._id) {
         setOtherUserTyping(isTyping);
       }
     });
@@ -127,7 +129,8 @@ export default function Chat() {
       setIsTyping(true);
       socketRef.current.emit('typing', {
         senderId: user._id,
-        receiverId: activeChat._id,
+        receiverId: activeChat.user._id,
+        gigId: activeChat.gig?._id,
         isTyping: true,
       });
     }
@@ -138,7 +141,8 @@ export default function Chat() {
       setIsTyping(false);
       socketRef.current.emit('typing', {
         senderId: user._id,
-        receiverId: activeChat._id,
+        receiverId: activeChat.user._id,
+        gigId: activeChat.gig?._id,
         isTyping: false,
       });
     }, 2000);
@@ -157,7 +161,8 @@ export default function Chat() {
     setIsTyping(false);
     socketRef.current.emit('typing', {
       senderId: user._id,
-      receiverId: activeChat._id,
+      receiverId: activeChat.user._id,
+      gigId: activeChat.gig?._id,
       isTyping: false,
     });
 
@@ -165,7 +170,7 @@ export default function Chat() {
     const tempMessage = {
       _id: Date.now().toString(),
       sender: { _id: user._id },
-      receiver: { _id: activeChat._id },
+      receiver: { _id: activeChat.user._id },
       message: messageText,
       createdAt: new Date(),
     };
@@ -180,8 +185,9 @@ export default function Chat() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          receiverId: activeChat._id,
+          receiverId: activeChat.user._id,
           message: messageText,
+          gigId: activeChat.gig?._id,
         }),
       });
 
@@ -190,8 +196,9 @@ export default function Chat() {
       // Emit real-time message via socket
       socketRef.current.emit('send_message', {
         senderId: user._id,
-        receiverId: activeChat._id,
+        receiverId: activeChat.user._id,
         message: messageText,
+        gigId: activeChat.gig?._id,
       });
 
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
@@ -221,7 +228,7 @@ export default function Chat() {
       const tempMessage = {
         _id: Date.now().toString(),
         sender: { _id: user._id },
-        receiver: { _id: activeChat._id },
+        receiver: { _id: activeChat.user._id },
         fileUrl: result.url,
         createdAt: new Date(),
       };
@@ -235,16 +242,18 @@ export default function Chat() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          receiverId: activeChat._id,
+          receiverId: activeChat.user._id,
           fileUrl: result.url,
+          gigId: activeChat.gig?._id,
         }),
       });
 
       // Emit real-time message via socket
       socketRef.current.emit('send_message', {
         senderId: user._id,
-        receiverId: activeChat._id,
+        receiverId: activeChat.user._id,
         fileUrl: result.url,
+        gigId: activeChat.gig?._id,
       });
 
       queryClient.invalidateQueries({ queryKey: ['conversations'] });
@@ -274,16 +283,19 @@ export default function Chat() {
               <span>No conversations yet. Start a chat by bidding on gigs or editing profile settings.</span>
             </div>
           ) : (
-            conversations.map((c) => (
-              <button
-                key={c.user?._id}
-                onClick={() => setActiveChat(c.user)}
-                className={`w-full p-3 rounded-xl flex items-center gap-3 border text-left transition-all ${
-                  activeChat?._id === c.user?._id
-                    ? 'bg-violet-600/10 border-violet-500 text-violet-400'
-                    : 'bg-transparent border-transparent hover:bg-slate-900/40 text-slate-350 hover:text-slate-200'
-                }`}
-              >
+            conversations.map((c) => {
+              const uniqueKey = c.gig ? `${c.user?._id}_${c.gig._id}` : c.user?._id;
+              const isActive = activeChat?.user?._id === c.user?._id && activeChat?.gig?._id === c.gig?._id;
+              return (
+                <button
+                  key={uniqueKey}
+                  onClick={() => { setActiveChat(c); setMessages([]); }}
+                  className={`w-full p-3 rounded-xl flex items-center gap-3 border text-left transition-all ${
+                    isActive
+                      ? 'bg-violet-600/10 border-violet-500 text-violet-400'
+                      : 'bg-transparent border-transparent hover:bg-slate-900/40 text-slate-350 hover:text-slate-200'
+                  }`}
+                >
                 <div className="h-10 w-10 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center relative shrink-0">
                   <User className="h-4 w-4 text-slate-500" />
                   {!c.isRead && (
@@ -297,10 +309,14 @@ export default function Chat() {
                       {new Date(c.lastMessageAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
+                  {c.gig && (
+                    <p className="text-[9px] text-violet-400/90 truncate font-semibold mt-0.5">Project: {c.gig.title}</p>
+                  )}
                   <p className="text-[10px] text-slate-400 truncate mt-0.5">{c.lastMessage}</p>
                 </div>
               </button>
-            ))
+            );
+          })
           )}
         </div>
       </div>
@@ -317,8 +333,8 @@ export default function Chat() {
                   <User className="h-4 w-4 text-slate-400" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-xs text-white leading-none">{activeChat.name}</h3>
-                  <span className="text-[10px] text-slate-500 mt-0.5 block">{activeChat.email}</span>
+                  <h3 className="font-bold text-xs text-white leading-none">{activeChat.user.name}</h3>
+                  <span className="text-[10px] text-slate-500 mt-0.5 block">{activeChat.user.email}</span>
                 </div>
               </div>
             </div>

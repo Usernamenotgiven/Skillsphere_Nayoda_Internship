@@ -8,7 +8,7 @@ import Proposal from '../models/Proposal.js';
 // @access  Private
 export const sendMessage = async (req, res, next) => {
   try {
-    const { receiverId, message, fileUrl } = req.body;
+    const { receiverId, message, fileUrl, gigId } = req.body;
 
     if (!receiverId || (!message && !fileUrl)) {
       return res.status(400).json({ success: false, message: 'Please provide receiver and message content' });
@@ -19,6 +19,7 @@ export const sendMessage = async (req, res, next) => {
       receiver: receiverId,
       message,
       fileUrl,
+      gig: gigId || undefined,
     });
 
     res.status(201).json({ success: true, message: newMessage });
@@ -27,32 +28,39 @@ export const sendMessage = async (req, res, next) => {
   }
 };
 
-// @desc    Get conversation history with a user
-// @route   GET /api/messages/:userId
-// @access  Private
 export const getConversation = async (req, res, next) => {
   try {
-    const messages = await Message.find({
-      $or: [
-        { sender: req.user.id, receiver: req.params.userId },
-        { sender: req.params.userId, receiver: req.user.id },
-      ],
-    })
+    const { userId } = req.params;
+    const { gigId } = req.query;
+
+    let query = {};
+    if (gigId && gigId !== 'undefined') {
+      query = { gig: gigId };
+    } else {
+      query = {
+        $or: [
+          { sender: req.user.id, receiver: userId },
+          { sender: userId, receiver: req.user.id },
+        ],
+        gig: { $exists: false },
+      };
+    }
+
+    const messages = await Message.find(query)
       .sort({ createdAt: 1 })
       .populate('sender', 'name email')
       .populate('receiver', 'name email')
       .populate('gig');
 
-    // Find the first message that has an associated gig
-    const messageWithGig = messages.find(m => m.gig);
+    // Find project details context
     let projectDetails = null;
+    const finalGigId = (gigId && gigId !== 'undefined') ? gigId : (messages.find(m => m.gig)?.gig?._id);
 
-    if (messageWithGig) {
-      const gigId = messageWithGig.gig._id || messageWithGig.gig;
-      const gig = await Gig.findById(gigId).populate('client', 'name email');
+    if (finalGigId) {
+      const gig = await Gig.findById(finalGigId).populate('client', 'name email');
       if (gig) {
         const proposal = await Proposal.findOne({
-          gig: gigId,
+          gig: finalGigId,
           status: 'accepted',
         }).populate('freelancer', 'name email');
 
@@ -65,7 +73,7 @@ export const getConversation = async (req, res, next) => {
 
     // Mark messages from other user as read
     await Message.updateMany(
-      { sender: req.params.userId, receiver: req.user.id, isRead: false },
+      { sender: userId, receiver: req.user.id, isRead: false, ...(gigId && gigId !== 'undefined' ? { gig: gigId } : {}) },
       { $set: { isRead: true } }
     );
 
@@ -86,7 +94,8 @@ export const getConversations = async (req, res, next) => {
     })
       .sort({ createdAt: -1 })
       .populate('sender', 'name email')
-      .populate('receiver', 'name email');
+      .populate('receiver', 'name email')
+      .populate('gig');
 
     const conversationsMap = new Map();
 
@@ -94,9 +103,13 @@ export const getConversations = async (req, res, next) => {
       const otherUser = msg.sender._id.toString() === req.user.id ? msg.receiver : msg.sender;
       const otherUserId = otherUser._id.toString();
 
-      if (!conversationsMap.has(otherUserId)) {
-        conversationsMap.set(otherUserId, {
+      // Separate conversations by gig context if present, otherwise group generally by user
+      const key = msg.gig ? `${otherUserId}_${msg.gig._id.toString()}` : otherUserId;
+
+      if (!conversationsMap.has(key)) {
+        conversationsMap.set(key, {
           user: otherUser,
+          gig: msg.gig || null,
           lastMessage: msg.message || 'Sent a file',
           lastMessageAt: msg.createdAt,
           isRead: msg.sender._id.toString() === req.user.id ? true : msg.isRead,
