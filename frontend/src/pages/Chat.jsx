@@ -32,7 +32,7 @@ export default function Chat() {
   const [uploading, setUploading] = useState(false);
 
   const socketRef = useRef(null);
-  const messageEndRef = useRef(null);
+  const messagesContainerRef = useRef(null);
   const typingTimeoutRef = useRef(null);
 
   // 1. Fetch Conversations Inbox
@@ -117,7 +117,9 @@ export default function Chat() {
 
   // Scroll to bottom when messages update
   useEffect(() => {
-    messageEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    if (messagesContainerRef.current) {
+      messagesContainerRef.current.scrollTop = messagesContainerRef.current.scrollHeight;
+    }
   }, [messages, otherUserTyping]);
 
   // Handle typing triggers
@@ -363,7 +365,7 @@ export default function Chat() {
             )}
 
             {/* Messages Scroll Area */}
-            <div className="flex-grow overflow-y-auto p-6 space-y-4">
+            <div ref={messagesContainerRef} className="flex-grow overflow-y-auto p-6 space-y-4">
               {fetchMessagesQuery.isLoading ? (
                 <div className="flex justify-center p-8">
                   <Loader2 className="h-6 w-6 text-violet-500 animate-spin" />
@@ -421,8 +423,6 @@ export default function Chat() {
                   </div>
                 </div>
               )}
-
-              <div ref={messageEndRef} />
             </div>
 
             {/* Footer Input Bar */}

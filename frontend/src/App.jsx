@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { BrowserRouter as Router, Routes, Route, Link, useNavigate, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Link, useNavigate, Navigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import io from 'socket.io-client';
 import { logoutUser } from './store/authSlice.js';
@@ -37,6 +37,14 @@ function DashboardLayout({ children, socket }) {
   const { user } = useSelector((state) => state.auth);
   const dispatch = useDispatch();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isActive = (path) => {
+    if (path === '/') {
+      return location.pathname === '/' || location.pathname === '/dashboard';
+    }
+    return location.pathname.startsWith(path);
+  };
 
   const handleLogout = async () => {
     try {
@@ -49,7 +57,7 @@ function DashboardLayout({ children, socket }) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative overflow-x-hidden">
+    <div className="h-screen bg-slate-950 text-slate-100 flex flex-col font-sans relative overflow-hidden">
       {/* Background Ambient Glow Elements */}
       <div className="absolute top-[-100px] left-[10%] w-[300px] h-[300px] bg-violet-600/10 rounded-full blur-[120px] pointer-events-none z-0" />
       <div className="absolute top-[20%] right-[10%] w-[350px] h-[350px] bg-blue-600/10 rounded-full blur-[140px] pointer-events-none z-0" />
@@ -60,14 +68,14 @@ function DashboardLayout({ children, socket }) {
       <header className="border-b border-slate-900 bg-slate-900/50 backdrop-blur-md sticky top-0 z-50 px-6 py-4 flex items-center justify-between">
         <div className="flex items-center gap-3">
           <Link to="/" className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-blue-600 flex items-center justify-center shadow-lg shadow-violet-500/20">
-              <span className="font-bold text-xl tracking-wider text-white">S</span>
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-violet-500/25 border border-violet-400/20">
+              <span className="font-extrabold text-xl tracking-wider text-white">S</span>
             </div>
             <div>
-              <h1 className="font-bold text-xl tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-violet-400 to-blue-400">
+              <h1 className="font-extrabold text-xl tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-violet-400 via-pink-400 to-blue-400">
                 SKILLSPHERE
               </h1>
-              <p className="text-[10px] text-slate-400 tracking-widest uppercase font-semibold">
+              <p className="text-[10px] text-slate-500 tracking-widest uppercase font-bold">
                 Hyperlocal Freelance Ecosystem
               </p>
             </div>
@@ -78,15 +86,16 @@ function DashboardLayout({ children, socket }) {
           <div className="flex items-center gap-4">
             <NotificationDropdown socket={socket} />
 
-            <div className="flex items-center gap-3 border-l border-slate-800 pl-4">
-              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 to-purple-500 p-0.5">
+            <div className="flex items-center gap-3 border-l border-slate-850 pl-4">
+              <div className="h-9 w-9 rounded-full bg-gradient-to-br from-violet-500 via-pink-500 to-blue-500 p-0.5 relative">
                 <div className="h-full w-full rounded-full bg-slate-900 flex items-center justify-center">
                   <User className="h-4 w-4 text-violet-400" />
                 </div>
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-emerald-500 ring-2 ring-slate-950 animate-pulse" />
               </div>
               <div>
                 <p className="text-xs font-semibold text-slate-200">{user?.name || 'User Profile'}</p>
-                <p className="text-[10px] text-slate-500 capitalize">{user?.role || 'Guest'}</p>
+                <p className="text-[10px] text-slate-500 capitalize font-bold">{user?.role || 'Guest'}</p>
               </div>
             </div>
           </div>
@@ -94,45 +103,65 @@ function DashboardLayout({ children, socket }) {
       </header>
 
       {/* Workspace */}
-      <div className="flex-1 flex flex-col md:flex-row relative z-10">
+      <div className="flex-1 flex flex-col md:flex-row relative z-10 overflow-hidden">
         {/* Sidebar */}
-        <aside className="w-full md:w-64 md:sticky md:top-[73px] md:h-[calc(100vh-73px)] overflow-y-auto border-r border-slate-900 bg-slate-950/40 p-6 flex flex-col gap-8">
+        <aside className="w-full md:w-64 h-full overflow-y-auto border-r border-slate-900 bg-slate-950/20 p-6 flex flex-col gap-8 justify-between shrink-0">
           <div className="flex flex-col gap-2">
-            <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold px-3">
+            <p className="text-[10px] text-slate-550 uppercase tracking-widest font-bold px-3">
               Navigation
             </p>
-            <nav className="flex flex-col gap-1">
+            <nav className="flex flex-col gap-1.5">
               <Link 
                 to="/" 
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                  isActive('/') 
+                    ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                }`}
               >
                 <LayoutDashboard className="h-4 w-4" />
                 <span>Dashboard</span>
               </Link>
               <Link 
                 to="/gigs" 
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                  isActive('/gigs') 
+                    ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                }`}
               >
                 <Briefcase className="h-4 w-4" />
                 <span>Gig Marketplace</span>
               </Link>
               <Link 
                 to="/profile/settings" 
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                  isActive('/profile/settings') 
+                    ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                }`}
               >
                 <Settings className="h-4 w-4" />
                 <span>Profile Settings</span>
               </Link>
               <Link 
                 to="/messages" 
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                  isActive('/messages') 
+                    ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                }`}
               >
                 <MessageSquare className="h-4 w-4" />
                 <span>Messages</span>
               </Link>
               <Link 
                 to="/reviews" 
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                  isActive('/reviews') 
+                    ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                    : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                }`}
               >
                 <Star className="h-4 w-4" />
                 <span>Reputation Reviews</span>
@@ -140,7 +169,11 @@ function DashboardLayout({ children, socket }) {
               {user?.role === 'admin' && (
                 <Link 
                   to="/admin" 
-                  className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-900/50 font-medium text-sm transition-all"
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium text-sm transition-all border-l-2 ${
+                    isActive('/admin') 
+                      ? 'bg-violet-600/10 border-violet-500 text-violet-400 font-bold shadow-sm shadow-violet-500/5' 
+                      : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-900/40'
+                  }`}
                 >
                   <ShieldCheck className="h-4 w-4 text-violet-400" />
                   <span>Admin Panel</span>
@@ -161,7 +194,7 @@ function DashboardLayout({ children, socket }) {
         </aside>
 
         {/* Dashboard Feed */}
-        <main className="flex-grow flex flex-col">
+        <main className="flex-grow h-full overflow-y-auto flex flex-col min-w-0">
           {children}
         </main>
       </div>

@@ -122,7 +122,7 @@ export default function GigDetails() {
       // Find proposal matching this gig
       return result.proposals.find(p => p.gig?._id === id || p.gig === id);
     },
-    enabled: !!token && !isClient,
+    enabled: !!token && user?.role === 'freelancer',
   });
 
   // 4. Submit Proposal Mutation (Freelancer)
