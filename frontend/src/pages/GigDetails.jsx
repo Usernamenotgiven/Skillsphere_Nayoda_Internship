@@ -128,13 +128,21 @@ export default function GigDetails() {
   // 4. Submit Proposal Mutation (Freelancer)
   const submitProposalMutation = useMutation({
     mutationFn: async (proposalData) => {
+      const formData = new FormData();
+      formData.append('gigId', proposalData.gigId);
+      formData.append('coverLetter', proposalData.coverLetter);
+      formData.append('bidAmount', proposalData.bidAmount);
+      formData.append('durationWeeks', proposalData.durationWeeks);
+      if (proposalData.file) {
+        formData.append('file', proposalData.file);
+      }
+
       const response = await fetch('/api/proposals', {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify(proposalData),
+        body: formData,
       });
 
       let result;
@@ -202,7 +210,7 @@ export default function GigDetails() {
       coverLetter,
       bidAmount: Number(bidAmount),
       durationWeeks: Number(durationWeeks),
-      fileUrl: proposalFileUrl,
+      file: proposalFile,
     });
   };
 

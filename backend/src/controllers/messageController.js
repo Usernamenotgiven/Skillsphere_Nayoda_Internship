@@ -8,7 +8,13 @@ import Proposal from '../models/Proposal.js';
 // @access  Private
 export const sendMessage = async (req, res, next) => {
   try {
-    const { receiverId, message, fileUrl, gigId } = req.body;
+    const { receiverId, message, gigId } = req.body;
+    let fileUrl = req.body.fileUrl; // Fallback to body if provided (e.g. from a different upload flow)
+    
+    // If multer processed a file upload, use that Cloudinary URL
+    if (req.file && req.file.path) {
+      fileUrl = req.file.path;
+    }
 
     if (!receiverId || (!message && !fileUrl)) {
       return res.status(400).json({ success: false, message: 'Please provide receiver and message content' });

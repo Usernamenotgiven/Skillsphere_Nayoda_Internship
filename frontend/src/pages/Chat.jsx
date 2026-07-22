@@ -216,9 +216,11 @@ export default function Chat() {
     setUploading(true);
     const formData = new FormData();
     formData.append('file', file);
+    formData.append('receiverId', activeChat.user._id);
+    if (activeChat.gig?._id) formData.append('gigId', activeChat.gig._id);
 
     try {
-      const response = await fetch('/api/profile/upload', {
+      const response = await fetch('/api/messages', {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
@@ -226,35 +228,21 @@ export default function Chat() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'File upload failed');
 
-      // Optimistic file message add
+      // Optimistic file message add to UI
       const tempMessage = {
-        _id: Date.now().toString(),
+        _id: result.message?._id || Date.now().toString(),
         sender: { _id: user._id },
         receiver: { _id: activeChat.user._id },
-        fileUrl: result.url,
+        fileUrl: result.message?.fileUrl, // Using the url returned by the backend
         createdAt: new Date(),
       };
       setMessages((prev) => [...prev, tempMessage]);
-
-      // Save message in Database
-      await fetch('/api/messages', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          receiverId: activeChat.user._id,
-          fileUrl: result.url,
-          gigId: activeChat.gig?._id,
-        }),
-      });
 
       // Emit real-time message via socket
       socketRef.current.emit('send_message', {
         senderId: user._id,
         receiverId: activeChat.user._id,
-        fileUrl: result.url,
+        fileUrl: result.message?.fileUrl,
         gigId: activeChat.gig?._id,
       });
 
@@ -384,13 +372,18 @@ export default function Chat() {
                           : 'bg-slate-900 border-slate-850 text-slate-200 rounded-bl-none'
                       }`}>
                         {m.fileUrl ? (
-                          m.fileUrl.endsWith('.pdf') ? (
-                            <a href={m.fileUrl} target="_blank" rel="noreferrer" className="underline font-semibold block text-xs flex items-center gap-1.5 text-blue-400">
-                              <Paperclip className="h-3.5 w-3.5" />
-                              <span>View PDF Document</span>
-                            </a>
-                          ) : (
+                          m.fileUrl.match(/\.(jpeg|jpg|gif|png)$/i) != null ? (
                             <img src={m.fileUrl} alt="attachment" className="rounded-lg max-h-48 object-cover border border-slate-800" />
+                          ) : (
+                            <a 
+                              href={m.fileUrl} 
+                              target="_blank" 
+                              rel="noopener noreferrer"
+                              className={`flex items-center gap-2 p-3 rounded-lg border ${isMe ? 'bg-violet-750/30 border-violet-500/30 hover:bg-violet-750/50' : 'bg-slate-900 border-slate-800 hover:bg-slate-800'} transition-colors text-sm`}
+                            >
+                              <Paperclip className="h-4 w-4 shrink-0" />
+                              <span className="truncate max-w-[150px] underline underline-offset-2">View Document</span>
+                            </a>
                           )
                         ) : (
                           <p className="leading-relaxed">{m.message}</p>

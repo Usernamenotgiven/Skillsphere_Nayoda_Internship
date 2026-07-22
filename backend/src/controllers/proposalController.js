@@ -8,7 +8,12 @@ import Notification from '../models/Notification.js';
 // @access  Private (Freelancer only)
 export const createProposal = async (req, res, next) => {
   try {
-    const { gigId, coverLetter, bidAmount, durationWeeks, fileUrl } = req.body;
+    const { gigId, coverLetter, bidAmount, durationWeeks } = req.body;
+    let fileUrl = req.body.fileUrl; // Fallback to body
+
+    if (req.file && req.file.path) {
+      fileUrl = req.file.path;
+    }
 
     if (!gigId || !coverLetter || !bidAmount || !durationWeeks) {
       return res.status(400).json({ success: false, message: 'Please provide all details' });

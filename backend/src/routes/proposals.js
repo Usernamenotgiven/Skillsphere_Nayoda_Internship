@@ -6,11 +6,12 @@ import {
   updateProposalStatus,
 } from '../controllers/proposalController.js';
 import { protect, authorize } from '../middlewares/auth.js';
+import { upload } from '../config/cloudinary.js';
 
 const router = express.Router();
 
 router.route('/')
-  .post(protect, authorize('freelancer'), createProposal);
+  .post(protect, authorize('freelancer'), upload.single('file'), createProposal);
 
 router.route('/my')
   .get(protect, authorize('freelancer'), getMyProposals);

@@ -5,13 +5,14 @@ import {
   getConversations,
 } from '../controllers/messageController.js';
 import { protect } from '../middlewares/auth.js';
+import { upload } from '../config/cloudinary.js';
 
 const router = express.Router();
 
 router.use(protect);
 
 router.route('/')
-  .post(sendMessage);
+  .post(upload.single('file'), sendMessage);
 
 router.route('/conversations')
   .get(getConversations);
